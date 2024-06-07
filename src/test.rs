@@ -54,7 +54,7 @@ pub(crate) fn build_foreign_language_testcases(tokens: TokenStream) -> TokenStre
                 fn #test_name () -> uniffi::deps::anyhow::Result<()> {
                     #run_test(
                         std::env!("CARGO_TARGET_TMPDIR"),
-                        std::env!("CARGO_PKG_NAME"),
+                        std::"uniffi_macros",
                         #test_file_path)
                 }
             }
