@@ -18,7 +18,13 @@ pub fn manifest_path() -> Result<PathBuf, String> {
     Ok(StdPath::new(&manifest_dir).join("Cargo.toml"))
 }
 
-#[cfg(not(feature = "nightly"))]
+#[cfg(soong)]
+pub fn mod_path() -> syn::Result<String> {
+    Ok(std::env::var("CARGO_CRATE_NAME")
+        .expect("`CARGO_CRATE_NAME` should be set when building with Soong"))
+}
+
+#[cfg(all(not(soong), not(feature = "nightly")))]
 pub fn mod_path() -> syn::Result<String> {
     // Without the nightly feature and TokenStream::expand_expr, just return the crate name
 
@@ -46,8 +52,9 @@ pub fn mod_path() -> syn::Result<String> {
     static LIB_CRATE_MOD_PATH: Lazy<Result<String, String>> = Lazy::new(|| {
         let file = manifest_path()?;
         let cargo_toml_bytes = fs::read(file).map_err(|e| e.to_string())?;
-
-        let cargo_toml = toml::from_slice::<CargoToml>(&cargo_toml_bytes)
+        let cargo_toml_string = String::from_utf8(cargo_toml_bytes)
+            .map_err(|e| format!("Could not UTF-8 decode `Cargo.toml`: {e}"))?;
+        let cargo_toml = toml::from_str::<CargoToml>(&cargo_toml_string)
             .map_err(|e| format!("Failed to parse `Cargo.toml`: {e}"))?;
 
         let lib_crate_name = cargo_toml
@@ -63,7 +70,7 @@ pub fn mod_path() -> syn::Result<String> {
         .map_err(|e| syn::Error::new(Span::call_site(), e))
 }
 
-#[cfg(feature = "nightly")]
+#[cfg(all(not(soong), feature = "nightly"))]
 pub fn mod_path() -> syn::Result<String> {
     use proc_macro::TokenStream;
 
